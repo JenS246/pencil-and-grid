@@ -41,3 +41,6 @@ next-env.d.ts
 /data/
 /.venv/
 *.sqlite3
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
