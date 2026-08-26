@@ -1,13 +1,13 @@
 # Pencil & Grid
 
-Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators turn a topic, word list, or source material into an interconnected crossword, edit it in a workshop (including a Gemini chat editor), and share a real-time solving link that guests can join without an account.
+Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators use Gemini to turn a topic or source material into an interconnected crossword, edit it in a workshop (including a Gemini chat editor), and share a real-time solving link that guests can join without an account.
 
 ## How it works
 
 - The Next/React frontend exports to static files and deploys to GitHub Pages.
 - A local FastAPI service provides accounts, account-owned puzzles, SQLite storage, and WebSocket collaboration.
 - Passwords are Argon2-hashed. Short-lived access tokens and rotating refresh tokens follow the same client-side session approach as the Jeopardy project.
-- Gemini Flash generates the initial answer/clue pool. Gemini Flash-Lite powers the workshop chat editor.
+- Every new puzzle is AI-generated: Gemini Flash creates the initial answer/clue pool and Gemini Flash-Lite powers the workshop chat editor. There are no built-in templates or fallback puzzles.
 - The Gemini key is saved only in browser local storage and sent directly from the browser to Google; the backend never receives it.
 - `backend/crossword.py` performs 64 legal-layout search attempts and selects the most connected, compact grid. AI never controls placement or grid validity.
 - Public and unlisted collaborative puzzles can be solved by anyone with the link. Private puzzles and every create/edit endpoint require the owner’s account.

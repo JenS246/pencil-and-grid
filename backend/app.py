@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hashlib, json, os, re, secrets, sqlite3, time, uuid
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
 import jwt
@@ -30,16 +30,6 @@ PASSWORDS = PasswordHasher()
 AUTH = HTTPBearer(auto_error=False)
 app = FastAPI(title="Pencil & Grid API", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["https://jens246.github.io", "http://localhost:3000", "http://localhost:3001", "http://localhost:3002"], allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?", allow_methods=["*"], allow_headers=["*"])
-
-PACKS = {
-  "history": [("ANTHONY","Suffrage leader Susan B. ___"),("TUBMAN","Underground Railroad conductor Harriet"),("PARKS","Rosa, whose refusal helped spark a boycott"),("TRUTH","Sojourner who asked 'Ain't I a Woman?'"),("EARHART","Aviation pioneer Amelia"),("CHISHOLM","First Black woman elected to Congress"),("MANKILLER","First woman to lead the Cherokee Nation"),("WHEATLEY","Revolutionary-era poet Phillis"),("CARSON","Environmental writer Rachel"),("CLINTON","Early U.S. senator DeWitt's surname—and a later secretary of state"),("RIDE","First American woman in space"),("BETHUNE","Educator Mary McLeod ___"),("ADAMS","First Lady and advocate Abigail"),("BARTON","Red Cross founder Clara"),("HEIGHT","Civil rights leader Dorothy")],
-  "cell biology": [("NUCLEUS","Cell's DNA-holding control center"),("MEMBRANE","Selective boundary around a cell"),("RIBOSOME","Protein-making structure"),("MITOSIS","Cell division producing two matching nuclei"),("CYTOPLASM","Gel-like material inside a cell"),("ORGANELLE","Specialized structure within a cell"),("VACUOLE","Storage sac in a cell"),("ENZYME","Protein that speeds a reaction"),("CHROMOSOME","Packaged structure of DNA"),("OSMOSIS","Movement of water across a membrane"),("PROTEIN","Product assembled by ribosomes"),("GOLGI","Organelle that sorts and packages proteins"),("LIPID","Molecule forming much of a cell membrane"),("MATRIX","Inner compartment of a mitochondrion")],
-  "shakespeare": [("HAMLET","Prince haunted by his father's ghost"),("TEMPEST","Island play with Prospero"),("MACBETH","Thane urged on by three witches"),("OTHELLO","General deceived by Iago"),("VIOLA","Twelfth Night heroine in disguise"),("FALSTAFF","Boastful knight and tavern companion"),("SONNET","Fourteen-line poetic form"),("VERONA","City of Romeo and Juliet"),("OBERON","Fairy king in A Midsummer Night's Dream"),("PROSPERO","Exiled duke with a magic book"),("GLOBE","London theater associated with the Bard"),("BARD","Traditional nickname for Shakespeare"),("LEAR","Aging king with three daughters"),("ROSALIND","Heroine who flees to Arden")],
-  "constitutional": [("PRECEDENT","Earlier ruling that guides a court"),("JUDICIARY","Branch that interprets the law"),("FEDERALISM","Division of power between national and state governments"),("AMENDMENT","Formal change to the Constitution"),("RATIFY","Approve formally"),("LIBERTY","Freedom protected by due process"),("COMMERCE","Interstate activity Congress may regulate"),("VETO","Presidential rejection of a bill"),("QUORUM","Minimum membership needed to conduct business"),("SENATE","Upper chamber of Congress"),("PARDON","Executive forgiveness for an offense"),("CLAUSE","Distinct provision in a legal document"),("ARTICLE","One of seven major divisions of the Constitution"),("STANDING","Legal ability to bring a case")],
-  "philadelphia": [("LIBERTYBELL","Cracked symbol housed near Independence Hall"),("READING","Market on Arch Street"),("LOVE","Robert Indiana sculpture by City Hall"),("SCHUYLKILL","River along Boathouse Row"),("MUMMERS","Colorful New Year's Day parade tradition"),("ROCKY","Movie boxer associated with museum steps"),("ELFRETH","First name of America's oldest residential street"),("FRANKLIN","Founding father strongly tied to the city"),("FAIRMOUNT","Large city park and neighborhood"),("CHEESESTEAK","Famous local sandwich"),("RITTENHOUSE","Center City square and neighborhood"),("INDEPENDENCE","Hall where the Declaration was adopted"),("PHILLIES","Citizens Bank Park team")],
-  "pirate": [("BONNY","Pirate Anne ___"),("READ","Pirate Mary ___"),("SLOOP","Small sailing vessel favored by pirates"),("CUTLASS","Curved sailor's sword"),("GALLEON","Large multi-deck sailing ship"),("CORSAIR","Another word for a privateer"),("MUTINY","Rebellion against a ship's authority"),("PLUNDER","Stolen treasure or goods"),("PARLEY","Conference between opposing sides"),("COMPASS","Tool pointing a sailor north"),("RANSOM","Payment demanded for a captive"),("TAVERN","Portside place for news and drink"),("CALICO","Nickname fabric of pirate Jack Rackham")],
-}
-STOP = set("about above after again against also among because being between could every first from have into just more most other over should some such than that their them then there these they this through under very were what when where which while with would your".split())
 
 class GenerateRequest(BaseModel):
     topic: str
@@ -191,38 +181,10 @@ def title_for(topic: str) -> str:
     clean = re.sub(r"\s+", " ", topic).strip()
     return clean.title() if len(clean) < 42 else clean[:39].rstrip() + "…"
 
-def pack_for(topic: str):
-    lowered = topic.lower()
-    for key, pack in PACKS.items():
-        if key in lowered or (key == "history" and any(word in lowered for word in ("women", "american history"))):
-            return [Candidate(a,c) for a,c in pack]
-    return []
-
-def from_words(text: str, topic: str):
-    items=[]
-    for line in re.split(r"[\n,;]+", text):
-        required="*" in line
-        answer=line.replace("*","").strip()
-        if not answer: continue
-        answer, _, custom_clue = answer.partition("|")
-        clean=normalize(answer)
-        if clean: items.append(Candidate(clean, custom_clue.strip() or f"A key term connected with {topic}", required))
-    return items
-
-def from_material(text: str, topic: str):
-    counts=Counter(word.upper() for word in re.findall(r"[A-Za-z]{4,18}",text) if word.lower() not in STOP)
-    return [Candidate(word, f"A notable term from the supplied material about {topic}") for word,_ in counts.most_common(24)]
-
 def candidates(req: GenerateRequest):
-    if req.aiCandidates:
-        return [Candidate(str(item.get("answer","")),str(item.get("clue","")),bool(item.get("required"))) for item in req.aiCandidates]
-    if req.method == "words": return from_words(req.words,req.topic)
-    if req.method == "material": return from_material(req.material,req.topic)
-    found=pack_for(req.topic)
-    if found: return found
-    topic_words=[w for w in re.findall(r"[A-Za-z]{3,18}",req.topic)]
-    generic=[("THEME","The subject tying this puzzle together"),("STUDY","Give focused attention to a subject"),("IDEA","A thought worth exploring"),("NOTES","Study material written down"),("LESSON","A unit of learning"),("DETAIL","A small but meaningful fact"),("REVIEW","Look over material again"),("CONTEXT","Surrounding information that adds meaning"),("ANSWER","What each clue is looking for"),("LETTER","A single crossword square entry"),("TOPIC","Subject of discussion"),("LEARN","Gain knowledge")]
-    return [Candidate(w,f"A word from the requested topic: {w}") for w in topic_words]+[Candidate(a,c) for a,c in generic]
+    if not req.aiCandidates:
+        raise ValueError("AI-generated puzzles require candidate words from Gemini.")
+    return [Candidate(str(item.get("answer","")),str(item.get("clue","")),bool(item.get("required"))) for item in req.aiCandidates]
 
 def public_copy(data: dict):
     copy=json.loads(json.dumps(data));copy.pop("editToken",None);return copy

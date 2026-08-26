@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { editCrossword, generateCandidates } from '../lib/gemini';
 import type { Cell, CreateSettings, Direction, Entry, PlayerOptions, Puzzle, User } from '../lib/types';
 
-const DEFAULT_SETTINGS: CreateSettings = {topic: 'Women in American History', size: 'M', difficulty: 'Easy', audience: 'Adult / general', method: 'topic', words: '', material: '', clueStyle: 'Mixed'};
+const DEFAULT_SETTINGS: CreateSettings = {topic: '', size: 'M', difficulty: 'Easy', audience: 'Adult / general', method: 'topic', words: '', material: '', clueStyle: 'Mixed'};
 const GEMINI_KEY = 'pencil-grid-gemini-key';
 type View = 'home' | 'editor' | 'play' | 'box' | 'shelf';
 
@@ -20,7 +20,7 @@ function route(): {view: View; id?: string} {
 }
 function Logo() { return <a className="brand" href="#/"><span className="brand-mark">#</span><span>Pencil &amp; Grid</span></a>; }
 function Header({user, onSettings, onLogout, compact = false}: {user: User | null; onSettings?: () => void; onLogout?: () => void; compact?: boolean}) {
-  return <header className={`masthead ${compact ? 'compact' : ''}`}><Logo/><nav aria-label="Main navigation"><a href="#/shelf">Puzzle Shelf</a>{user && <a href="#/box">My Puzzle Box</a>}</nav><div className="account-actions">{user ? <><button className="account-chip" onClick={onSettings}>{user.username}</button><button className="text-button" onClick={onLogout}>Log out</button><a className="new-puzzle" href="#/">+ New puzzle</a></> : <a className="new-puzzle" href="#/">Sign up / log in</a>}</div></header>;
+  return <header className={`masthead ${compact ? 'compact' : ''}`}><Logo/><nav aria-label="Main navigation"><a href="#/shelf">Puzzle Shelf</a>{user && <a href="#/box">My Puzzle Box</a>}</nav><div className="account-actions">{user ? <><span className="account-chip">{user.username}</span><button className="settings-button" onClick={onSettings}>⚙ Settings</button><button className="text-button" onClick={onLogout}>Log out</button><a className="new-puzzle" href="#/">+ New puzzle</a></> : <a className="new-puzzle" href="#/">Sign up / log in</a>}</div></header>;
 }
 function Status({children, error = false}: {children: React.ReactNode; error?: boolean}) { return <p className={`status-note ${error ? 'error' : ''}`} role={error ? 'alert' : 'status'}>{children}</p>; }
 
@@ -41,10 +41,54 @@ function Settings({user, onClose}: {user: User; onClose: () => void}) {
 }
 
 function Maker({user, onCreated, onSettings, shell}: {user: User; onCreated: (p: Puzzle) => void; onSettings: () => void; shell: React.ReactNode}) {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const hasKey = typeof window !== 'undefined' && Boolean(localStorage.getItem(GEMINI_KEY));
   const set = <K extends keyof CreateSettings>(key: K, value: CreateSettings[K]) => setSettings(s => ({...s, [key]: value}));
-  async function make(event: React.FormEvent) { event.preventDefault(); setError(''); if (!settings.topic.trim()) return setError('Give your puzzle a topic first.'); setBusy(true); try { let candidates: Array<{answer: string; clue: string}> = []; if (settings.method !== 'words') { const key = localStorage.getItem(GEMINI_KEY); if (!key) { onSettings(); throw new Error('Add your Gemini API key in Settings to build from a topic or source material.'); } candidates = await generateCandidates(key, settings); } onCreated(await api.generate(settings, undefined, candidates)); } catch (err) { setError(err instanceof Error ? err.message : 'The words would not sit still. Try again.'); } finally { setBusy(false); } }
-  return <>{shell}<main className="home-page"><section className="hero-copy"><p className="scribble">A little puzzle workshop for {user.username}</p><h1>What should we make a crossword about?</h1><p>Pick a topic. We’ll sharpen the pencils and fit the words together.</p></section><section className="workbench"><form className="maker-card" onSubmit={make}><label htmlFor="topic">What&apos;s your crossword about?</label><textarea id="topic" rows={2} value={settings.topic} onChange={e => set('topic', e.target.value)} placeholder="Philadelphia landmarks, cell biology, Shakespeare…"/><fieldset><legend>Puzzle size</legend><div className="choice-row">{(['XS','S','M','L'] as const).map(item => <button type="button" key={item} className={settings.size === item ? 'active' : ''} onClick={() => set('size', item)}>{item}</button>)}</div></fieldset><fieldset><legend>Difficulty</legend><div className="choice-row wide">{(['Easy','Medium','Hard'] as const).map(item => <button type="button" key={item} className={settings.difficulty === item ? 'active' : ''} onClick={() => set('difficulty', item)}>{item}</button>)}</div></fieldset><fieldset><legend>How should we start?</legend><div className="method-list">{[['topic','Make it for me','Gemini finds fitting words and clues.'],['words','Use my words','Supply vocabulary that must appear.'],['material','Use my material','Build from notes or a reading excerpt.']].map(([value,title,copy]) => <label className={settings.method === value ? 'selected' : ''} key={value}><input type="radio" name="method" checked={settings.method === value} onChange={() => set('method', value as CreateSettings['method'])}/><span><strong>{title}</strong><small>{copy}</small></span></label>)}</div></fieldset>{settings.method === 'words' && <label className="sub-field">Words (one per line)<textarea rows={5} value={settings.words} onChange={e => set('words',e.target.value)} placeholder={'CONSTITUTION *\nPRECEDENT\nDUE PROCESS *'}/></label>}{settings.method === 'material' && <label className="sub-field">Source material<textarea rows={7} value={settings.material} onChange={e => set('material',e.target.value)} placeholder="Paste class notes, a reading passage, or vocabulary here…"/></label>}<details className="ingredients"><summary>Puzzle ingredients</summary><div className="advanced-grid"><label>Audience<select value={settings.audience} onChange={e => set('audience',e.target.value)}>{['Elementary','Middle school','High school','College','Adult / general'].map(x => <option key={x}>{x}</option>)}</select></label><label>Clue style<select value={settings.clueStyle} onChange={e => set('clueStyle',e.target.value)}>{['Straightforward','Academic','Playful','Trivia','Mixed'].map(x => <option key={x}>{x}</option>)}</select></label></div></details><button className="make-button" disabled={busy}>{busy ? 'Fitting the words together…' : <>Make My Crossword <span aria-hidden="true">→</span></>}</button>{error && <Status error>{error}</Status>}</form><aside className="preview-note"><span className="tape"/><p className="note-label">HOW SHARING WORKS</p><ol><li><b>1</b><span>Create while signed in</span></li><li><b>2</b><span>Set “solve together”</span></li><li><b>3</b><span>Share the link with anyone</span></li></ol><p className="pencil-note">Guests never need an account to join your collaborative board.</p></aside></section></main></>;
+
+  async function make(event: React.FormEvent) {
+    event.preventDefault();
+    setError('');
+    if (!settings.topic.trim()) return setError('Tell Gemini what your puzzle should be about.');
+    const key = localStorage.getItem(GEMINI_KEY);
+    if (!key) {
+      onSettings();
+      return setError('Add your Gemini API key under Settings → AI builder before generating.');
+    }
+    setBusy(true);
+    try {
+      const candidates = await generateCandidates(key, settings);
+      onCreated(await api.generate(settings, undefined, candidates));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The words would not sit still. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>{shell}<main className="home-page">
+    <section className="hero-copy"><p className="scribble">AI crossword workshop for {user.username}</p><h1>What should Gemini make a crossword about?</h1><p>Every new puzzle is generated with Gemini Flash using your own API key. There are no templates or default puzzles.</p></section>
+    <section className="workbench"><form className="maker-card" onSubmit={make}>
+      <div className={`creation-path ai-path ${hasKey ? 'key-ready' : ''}`}>
+        <strong>{hasKey ? 'Gemini is connected' : 'Gemini API key required'}</strong>
+        <span>{hasKey ? 'Your key is saved locally in this browser. You’re ready to generate.' : 'Add your key once in Settings. It stays in this browser and is never sent to the Pencil & Grid backend.'}</span>
+        <button type="button" onClick={onSettings}>{hasKey ? 'Manage key in Settings' : 'Add Gemini API key in Settings →'}</button>
+      </div>
+      <fieldset><legend>Generate from</legend><div className="method-list ai-methods">
+        <label className={settings.method === 'topic' ? 'selected' : ''}><input type="radio" name="method" checked={settings.method === 'topic'} onChange={() => set('method','topic')}/><span><em className="key-required">Gemini Flash</em><strong>A topic</strong><small>Describe the subject and Gemini will choose the answers and clues.</small></span></label>
+        <label className={settings.method === 'material' ? 'selected' : ''}><input type="radio" name="method" checked={settings.method === 'material'} onChange={() => set('method','material')}/><span><em className="key-required">Gemini Flash</em><strong>Source material</strong><small>Paste notes or a reading and Gemini will build from it.</small></span></label>
+      </div></fieldset>
+      <label className="topic-field" htmlFor="topic">Puzzle topic<textarea id="topic" rows={2} value={settings.topic} onChange={e => set('topic', e.target.value)} placeholder="Philadelphia architecture, women in computing, marine biology…"/></label>
+      {settings.method === 'material' && <label className="sub-field">Source material<textarea rows={7} value={settings.material} onChange={e => set('material',e.target.value)} placeholder="Paste class notes, a reading passage, or vocabulary here…"/></label>}
+      <fieldset><legend>Puzzle size</legend><div className="choice-row">{(['XS','S','M','L'] as const).map(item => <button type="button" key={item} className={settings.size === item ? 'active' : ''} onClick={() => set('size', item)}>{item}</button>)}</div></fieldset>
+      <fieldset><legend>Difficulty</legend><div className="choice-row wide">{(['Easy','Medium','Hard'] as const).map(item => <button type="button" key={item} className={settings.difficulty === item ? 'active' : ''} onClick={() => set('difficulty', item)}>{item}</button>)}</div></fieldset>
+      <details className="ingredients"><summary>Puzzle ingredients</summary><div className="advanced-grid"><label>Audience<select value={settings.audience} onChange={e => set('audience',e.target.value)}>{['Elementary','Middle school','High school','College','Adult / general'].map(x => <option key={x}>{x}</option>)}</select></label><label>Clue style<select value={settings.clueStyle} onChange={e => set('clueStyle',e.target.value)}>{['Straightforward','Academic','Playful','Trivia','Mixed'].map(x => <option key={x}>{x}</option>)}</select></label></div></details>
+      <button className="make-button" disabled={busy || !hasKey}>{busy ? 'Gemini is writing and fitting clues…' : <>Generate My Crossword <span aria-hidden="true">→</span></>}</button>
+      {!hasKey && <p className="key-blocker">Add your Gemini API key in Settings to unlock generation.</p>}
+      {error && <Status error>{error}</Status>}
+    </form><aside className="preview-note"><span className="tape"/><p className="note-label">AI FROM START TO FINISH</p><ol><li><b>1</b><span>Add your Gemini API key</span></li><li><b>2</b><span>Describe the puzzle you want</span></li><li><b>3</b><span>Edit it with the Flash-Lite chat</span></li></ol><p className="pencil-note">No templates. No default word lists. Every puzzle starts fresh from your prompt.</p></aside></section>
+  </main></>;
 }
 
 function Grid({puzzle, values = {}, active, activeEntry, onCell, onKey, reveal = false, remote = {}}: {puzzle: Puzzle; values?: Record<string,string>; active?: string; activeEntry?: Entry; onCell?: (c: Cell) => void; onKey?: (e: React.KeyboardEvent, c: Cell) => void; reveal?: boolean; remote?: Record<string,string>}) {

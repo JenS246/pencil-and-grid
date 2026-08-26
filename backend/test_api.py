@@ -28,7 +28,14 @@ class ApiTests(unittest.TestCase):
     def test_auth_and_owned_puzzle(self):
         auth = self.register("gridtester")
         user = self.user_for(auth["access"])
-        puzzle = self.api.generate(self.api.GenerateRequest(topic="Pirates", method="topic", size="S"), user)
+        candidates = [
+            {"answer":"CONSTITUTION","clue":"Supreme law"},{"answer":"ARTICLE","clue":"Major division"},
+            {"answer":"LIBERTY","clue":"Protected freedom"},{"answer":"RATIFY","clue":"Approve formally"},
+            {"answer":"SENATE","clue":"Upper chamber"},{"answer":"VETO","clue":"Reject a bill"},
+            {"answer":"CLAUSE","clue":"A legal provision"},{"answer":"STANDING","clue":"Right to sue"},
+            {"answer":"PARDON","clue":"Executive forgiveness"},{"answer":"COMMERCE","clue":"Trade"},
+        ]
+        puzzle = self.api.generate(self.api.GenerateRequest(topic="Constitutional law", method="topic", size="S", aiCandidates=candidates), user)
         self.assertEqual(puzzle["creatorName"], "gridtester")
         puzzle["visibility"] = "unlisted"
         puzzle["playMode"] = "collaborative"
