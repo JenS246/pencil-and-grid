@@ -8,6 +8,14 @@ export interface User {
   createdAt: string;
 }
 
+export interface LiveSession {
+  id: string;
+  puzzleId: string;
+  label: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Cell {
   row: number;
   col: number;
@@ -54,7 +62,6 @@ export interface Puzzle {
   playMode: 'individual' | 'collaborative';
   options: PlayerOptions;
   creatorName?: string;
-  joinCode?: string;
   createdAt: string;
   updatedAt: string;
   playCount?: number;

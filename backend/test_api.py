@@ -42,6 +42,14 @@ class ApiTests(unittest.TestCase):
         saved = self.api.save_puzzle(puzzle["id"], puzzle, user)
         self.assertEqual(saved["playMode"], "collaborative")
         self.assertEqual(len(self.api.list_mine(user)), 1)
+        first = self.api.create_session(puzzle["id"], self.api.SessionRequest(), user)
+        second = self.api.create_session(puzzle["id"], self.api.SessionRequest(), user)
+        self.assertEqual(first["label"], "Live link 1")
+        self.assertEqual(second["label"], "Live link 2")
+        renamed = self.api.rename_session(puzzle["id"], first["id"], self.api.SessionRequest(label="Family solve"), user)
+        self.assertEqual(renamed["label"], "Family solve")
+        shared = self.api.get_session(first["id"])
+        self.assertEqual(shared["puzzle"]["id"], puzzle["id"])
 
     def test_password_change_and_refresh_rotation(self):
         auth = self.register("passwordcheck")

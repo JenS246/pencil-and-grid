@@ -1,6 +1,6 @@
 # Pencil & Grid
 
-Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators use Gemini to turn a topic or source material into an interconnected crossword, edit it in a workshop (including a Gemini chat editor), and share a real-time solving link that guests can join without an account.
+Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators use Gemini to turn a topic or source material into an interconnected crossword, edit it in a workshop, and share either a solo link or multiple named real-time solving links that guests can join without an account.
 
 ## How it works
 
@@ -11,6 +11,7 @@ Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators 
 - The Gemini key is saved only in browser local storage and sent directly from the browser to Google; the backend never receives it.
 - `backend/crossword.py` performs 64 legal-layout search attempts and selects the most connected, compact grid. AI never controls placement or grid validity.
 - Public and unlisted collaborative puzzles can be solved by anyone with the link. Private puzzles and every create/edit endpoint require the owner’s account.
+- Each named live link has an independent grid state stored in SQLite and synchronized over WebSockets. Live-link names are editable and default to `Live link 1`, `Live link 2`, and so on.
 
 ## URLs and services
 
@@ -53,7 +54,7 @@ The static export is written to `out/`. A GitHub Pages workflow publishes it on 
 
 ## Production backend
 
-The PM2 definition deliberately runs one Gunicorn/Uvicorn worker because collaborative room state is in-process. Caddy terminates HTTPS and proxies to `0.0.0.0:8791`.
+The PM2 definition deliberately runs one Gunicorn/Uvicorn worker because active presence is in-process; live grid contents are durable in SQLite. Caddy terminates HTTPS and proxies to `0.0.0.0:8791`.
 
 ```bash
 pm2 startOrReload ecosystem.config.cjs

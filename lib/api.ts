@@ -1,4 +1,4 @@
-import type { CreateSettings, Puzzle, User } from './types';
+import type { CreateSettings, LiveSession, Puzzle, User } from './types';
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://crossword.150-136-117-187.sslip.io').replace(/\/$/, '');
 const AUTH_KEY = 'pencil-grid-auth-v1';
@@ -55,4 +55,9 @@ export const api = {
   listPublic: () => request<Puzzle[]>('/api/public/puzzles'),
   checkClue: (puzzle: Puzzle, entryId: string, action: string) => request<{clue: string}>(`/api/puzzles/${puzzle.id}/clue`, {method: 'POST', body: JSON.stringify({entryId, action})}, true),
   rebuild: (puzzle: Puzzle, entries: Array<{answer: string; clue: string; locked?: boolean}>) => request<Puzzle>(`/api/puzzles/${puzzle.id}/rebuild`, {method:'POST', body:JSON.stringify({entries})}, true),
+  listSessions: (puzzleId: string) => request<LiveSession[]>(`/api/puzzles/${puzzleId}/sessions`, {}, true),
+  createSession: (puzzleId: string) => request<LiveSession>(`/api/puzzles/${puzzleId}/sessions`, {method:'POST', body:JSON.stringify({})}, true),
+  renameSession: (puzzleId: string, sessionId: string, label: string) => request<LiveSession>(`/api/puzzles/${puzzleId}/sessions/${sessionId}`, {method:'PUT', body:JSON.stringify({label})}, true),
+  revokeSession: (puzzleId: string, sessionId: string) => request<{ok:boolean}>(`/api/puzzles/${puzzleId}/sessions/${sessionId}`, {method:'DELETE'}, true),
+  getSession: (sessionId: string) => request<{session:LiveSession;puzzle:Puzzle}>(`/api/sessions/${sessionId}`),
 };
