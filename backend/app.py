@@ -7,7 +7,7 @@ from pathlib import Path
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
@@ -318,15 +318,15 @@ def get_session(session_id: str):
     if not row: raise HTTPException(404,"This live link is unavailable.")
     return {"session":session_copy(row),"puzzle":public_copy(json.loads(row["data"]))}
 
-rooms=defaultdict(lambda:{"values":None,"clients":{},"players":[]})
+rooms=defaultdict(lambda:{"values":None,"clients":{}})
 @app.websocket("/ws/sessions/{session_id}")
-async def collaborate(websocket: WebSocket,session_id: str,nickname: str=Query("Guest puzzler")):
+async def collaborate(websocket: WebSocket,session_id: str):
     with db() as conn: row=conn.execute("SELECT state FROM live_sessions WHERE id=? AND active=1",(session_id,)).fetchone()
     if not row:
         await websocket.close(code=4404);return
     room=rooms[session_id]
     if room["values"] is None: room["values"]=json.loads(row["state"] or "{}")
-    await websocket.accept();client_id=secrets.token_hex(4);room["clients"][client_id]=websocket;room["players"].append(nickname[:32]);await websocket.send_json({"type":"state","values":room["values"],"players":room["players"]});await broadcast(room,{"type":"presence","players":room["players"]})
+    await websocket.accept();client_id=secrets.token_hex(4);room["clients"][client_id]=websocket;await websocket.send_json({"type":"state","values":room["values"],"count":len(room["clients"])});await broadcast(room,{"type":"presence","count":len(room["clients"])})
     try:
         while True:
             message=await websocket.receive_json()
@@ -334,13 +334,9 @@ async def collaborate(websocket: WebSocket,session_id: str,nickname: str=Query("
                 value=str(message.get("value","")).upper()[:1];room["values"][message["key"]]=value
                 with db() as conn: conn.execute("UPDATE live_sessions SET state=?,updated=? WHERE id=?",(json.dumps(room["values"]),time.time(),session_id))
                 await broadcast(room,{"type":"cell","key":message["key"],"value":value},client_id)
-            if message.get("type")=="focus" and re.fullmatch(r"\d+,\d+",str(message.get("key",""))):
-                await broadcast(room,{"type":"focus","key":message["key"],"player":nickname[:32]},client_id)
     except WebSocketDisconnect:
         room["clients"].pop(client_id,None)
-        try: room["players"].remove(nickname[:32])
-        except ValueError: pass
-        await broadcast(room,{"type":"presence","players":room["players"]})
+        await broadcast(room,{"type":"presence","count":len(room["clients"])})
 
 async def broadcast(room,message,exclude=None):
     stale=[]

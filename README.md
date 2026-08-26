@@ -12,6 +12,7 @@ Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators 
 - `backend/crossword.py` performs 64 legal-layout search attempts and selects the most connected, compact grid. AI never controls placement or grid validity.
 - Public and unlisted collaborative puzzles can be solved by anyone with the link. Private puzzles and every create/edit endpoint require the owner’s account.
 - Each named live link has an independent grid state stored in SQLite and synchronized over WebSockets. Live-link names are editable and default to `Live link 1`, `Live link 2`, and so on.
+- Opening a live link connects immediately and anonymously. The player shows only the connected-user count—never names or cursor locations.
 
 ## URLs and services
 
