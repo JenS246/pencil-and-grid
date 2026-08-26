@@ -1,0 +1,3 @@
+crossword.150-136-117-187.sslip.io {
+  reverse_proxy webtop:8791
+}

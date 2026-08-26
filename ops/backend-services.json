@@ -1,0 +1,1 @@
+[{"name":"pencil-grid-local","project":"/config/projects/pencil-and-grid","port":8791,"command":".venv/bin/gunicorn --bind 0.0.0.0:8791 --workers 2 --worker-class uvicorn.workers.UvicornWorker backend.app:app","cwd":"/config/projects/pencil-and-grid","public_url":"https://crossword.150-136-117-187.sslip.io"}]
