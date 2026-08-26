@@ -115,7 +115,8 @@ def generate(req: GenerateRequest):
     try: structure=build(candidates(req),req.size,req.remixSeed or secrets.randbits(32))
     except ValueError as error: raise HTTPException(422,str(error))
     now=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime());puzzle_id=str(uuid.uuid4());token=secrets.token_urlsafe(24)
-    puzzle={"id":puzzle_id,"editToken":token,"title":title_for(req.topic),"description":f"A {req.difficulty.lower()} crossword about {req.topic}.","topic":req.topic,"size":req.size,"difficulty":req.difficulty,"clueStyle":req.clueStyle,"method":req.method,**structure,"visibility":"private","playMode":"individual","options":{"letterCheck":True,"wordCheck":True,"puzzleCheck":True,"hints":True,"revealLetter":True,"revealWord":True,"immediateErrors":False,"timer":True},"joinCode":puzzle_id[:6].upper(),"createdAt":now,"updatedAt":now,"playCount":0}
+    article="an" if req.difficulty.lower()[:1] in "aeiou" else "a"
+    puzzle={"id":puzzle_id,"editToken":token,"title":title_for(req.topic),"description":f"{article.title()} {req.difficulty.lower()} crossword about {req.topic}.","topic":req.topic,"size":req.size,"difficulty":req.difficulty,"clueStyle":req.clueStyle,"method":req.method,**structure,"visibility":"private","playMode":"individual","options":{"letterCheck":True,"wordCheck":True,"puzzleCheck":True,"hints":True,"revealLetter":True,"revealWord":True,"immediateErrors":False,"timer":True},"joinCode":puzzle_id[:6].upper(),"createdAt":now,"updatedAt":now,"playCount":0}
     with db() as conn: conn.execute("INSERT INTO puzzles VALUES (?,?,?,?,?,0)",(puzzle_id,json.dumps(puzzle),token_hash(token),"private",time.time()))
     return puzzle
 
