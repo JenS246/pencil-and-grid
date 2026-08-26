@@ -1,1 +1,1 @@
-module.exports = { apps: [{ name: 'pencil-grid-local', cwd: '/config/projects/pencil-and-grid', script: '.venv/bin/gunicorn', args: '--bind 0.0.0.0:8791 --workers 2 --worker-class uvicorn.workers.UvicornWorker backend.app:app', interpreter: 'none', env: { PYTHONUNBUFFERED: '1' } }] };
+module.exports = { apps: [{ name: 'pencil-grid-local', cwd: '/config/projects/pencil-and-grid', script: '.venv/bin/gunicorn', args: '--bind 0.0.0.0:8791 --workers 1 --worker-class uvicorn.workers.UvicornWorker backend.app:app', interpreter: 'none', env: { PYTHONUNBUFFERED: '1' } }] };

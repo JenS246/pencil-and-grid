@@ -2,6 +2,12 @@ export type Direction = 'across' | 'down';
 export type PuzzleSize = 'XS' | 'S' | 'M' | 'L';
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 
+export interface User {
+  id: number;
+  username: string;
+  createdAt: string;
+}
+
 export interface Cell {
   row: number;
   col: number;
@@ -33,7 +39,6 @@ export interface PlayerOptions {
 
 export interface Puzzle {
   id: string;
-  editToken?: string;
   title: string;
   description: string;
   topic: string;

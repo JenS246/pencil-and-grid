@@ -1,22 +1,24 @@
 # Pencil & Grid
 
-Pencil & Grid is a standalone collaborative crossword maker. It turns a topic, vocabulary list, or pasted source material into a real interconnected crossword, then provides a workshop for editing and publishing it and a fast keyboard/touch player for solving it.
+Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators turn a topic, word list, or source material into an interconnected crossword, edit it in a workshop (including a Gemini chat editor), and share a real-time solving link that guests can join without an account.
 
 ## How it works
 
-- The browser app is a Next/React client exported as static files and deployed to GitHub Pages.
-- The local FastAPI service generates and validates crossword grids, stores structured puzzle JSON in SQLite, serves public/unlisted puzzles, and synchronizes collaborative boards over WebSockets.
-- The deterministic builder in `backend/crossword.py` owns placement, numbering, crossings, and validation. AI can suggest candidate answers and clues but never controls grid integrity.
-- Anonymous creators receive an unguessable edit token stored in their browser. Accounts are not required to make, edit, play, or share a puzzle.
-- If `GEMINI_API_KEY` is set for the backend, candidate generation uses Gemini Flash-Lite. Without a key, curated topic packs and local text/word extraction keep the app usable.
+- The Next/React frontend exports to static files and deploys to GitHub Pages.
+- A local FastAPI service provides accounts, account-owned puzzles, SQLite storage, and WebSocket collaboration.
+- Passwords are Argon2-hashed. Short-lived access tokens and rotating refresh tokens follow the same client-side session approach as the Jeopardy project.
+- Gemini Flash generates the initial answer/clue pool. Gemini Flash-Lite powers the workshop chat editor.
+- The Gemini key is saved only in browser local storage and sent directly from the browser to Google; the backend never receives it.
+- `backend/crossword.py` performs 64 legal-layout search attempts and selects the most connected, compact grid. AI never controls placement or grid validity.
+- Public and unlisted collaborative puzzles can be solved by anyone with the link. Private puzzles and every create/edit endpoint require the owner’s account.
 
-## Important URLs and services
+## URLs and services
 
-- Static frontend: https://jens246.github.io/pencil-and-grid/
-- Local HTTPS API: https://crossword.150-136-117-187.sslip.io
-- API health: https://crossword.150-136-117-187.sslip.io/api/health
-- GitHub repository: https://github.com/JenS246/pencil-and-grid
-- PM2 service: `pencil-grid-local`
+- Frontend: https://jens246.github.io/pencil-and-grid/
+- API: https://crossword.150-136-117-187.sslip.io
+- Health: https://crossword.150-136-117-187.sslip.io/api/health
+- Repository: https://github.com/JenS246/pencil-and-grid
+- PM2 process: `pencil-grid-local`
 - Backend port: `8791`
 
 ## Run locally
@@ -37,35 +39,29 @@ In a second terminal:
 .venv/bin/uvicorn backend.app:app --host 0.0.0.0 --port 8791
 ```
 
-The frontend defaults to the public HTTPS API. For another backend, set `NEXT_PUBLIC_API_URL` before building.
+The browser app defaults to the public HTTPS API. Set `NEXT_PUBLIC_API_URL` at build time to use a different backend.
 
 ## Build and test
 
 ```bash
-npm run build:static
-npm run build
 npm run lint
+npm run build:static
 npm run test:backend
 ```
 
-The static export is written to `out/`. The GitHub Pages workflow builds and publishes it on every push to `main`.
+The static export is written to `out/`. A GitHub Pages workflow publishes it on every push to `main`.
 
 ## Production backend
 
-The checked-in PM2 definition runs Gunicorn/Uvicorn on `0.0.0.0:8791`. Caddy terminates HTTPS and proxies `crossword.150-136-117-187.sslip.io` to the service.
+The PM2 definition deliberately runs one Gunicorn/Uvicorn worker because collaborative room state is in-process. Caddy terminates HTTPS and proxies to `0.0.0.0:8791`.
 
 ```bash
 pm2 startOrReload ecosystem.config.cjs
 pm2 save
 ```
 
-Puzzle data lives in ignored `data/pencil-grid.sqlite3`. Back up that file while the service is stopped, or use SQLite's online backup command.
+Puzzle/account data lives in ignored `data/pencil-grid.sqlite3`; the JWT signing secret is ignored at `data/jwt-secret`. Back up the SQLite file before migrations or use SQLite’s online backup command.
 
 ## Secrets
 
-Never commit `.env` files, API keys, tokens, or the SQLite database. Optional Gemini configuration belongs in the PM2 environment or an ignored local environment file:
-
-```bash
-GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-2.5-flash-lite
-```
+Never commit `.env` files, passwords, API keys, tokens, SQLite databases, or the JWT secret. Gemini keys belong in the in-app Settings screen and stay in that browser’s local storage.

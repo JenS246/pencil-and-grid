@@ -1,5 +1,5 @@
 import unittest
-from crossword import Candidate, build, validate
+from backend.crossword import Candidate, build, validate
 
 WORDS=[Candidate("CONSTITUTION","Supreme law",True),Candidate("ARTICLE","Major division"),Candidate("LIBERTY","Protected freedom"),Candidate("RATIFY","Approve"),Candidate("SENATE","Upper chamber"),Candidate("VETO","Reject a bill"),Candidate("CLAUSE","Provision"),Candidate("STANDING","Right to sue"),Candidate("PARDON","Executive forgiveness"),Candidate("COMMERCE","Trade")]
 

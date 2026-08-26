@@ -24,6 +24,41 @@ def normalize(value: str) -> str:
 
 
 def build(candidates: list[Candidate], requested_size: str, seed: int | None = None) -> dict:
+    """Try many legal layouts and keep the densest, best-connected grid.
+
+    Crossword construction is a search problem: a single greedy pass often
+    strands usable words. Multiple deterministic restarts give much better
+    grids while keeping the implementation small and predictable.
+    """
+    base_seed = seed if seed is not None else random.SystemRandom().randrange(2**32)
+    best = None
+    last_error = None
+    for attempt in range(64):
+        try:
+            result = _build_once(candidates, requested_size, base_seed + attempt * 104729)
+        except ValueError as error:
+            last_error = error
+            continue
+        score = _quality(result)
+        if best is None or score > best[0]:
+            best = (score, result)
+    if best:
+        return best[1]
+    raise last_error or ValueError("Those words could not make a connected crossword.")
+
+
+def _quality(puzzle: dict) -> tuple[int, int, int, int]:
+    entries = puzzle["entries"]
+    occupied = [cell for row in puzzle["grid"] for cell in row if cell]
+    crossings = sum(1 for cell in occupied if len(cell["entryIds"]) > 1)
+    rows = [cell["row"] for cell in occupied]
+    cols = [cell["col"] for cell in occupied]
+    box_area = (max(rows) - min(rows) + 1) * (max(cols) - min(cols) + 1)
+    balance = abs(sum(e["direction"] == "across" for e in entries) - sum(e["direction"] == "down" for e in entries))
+    return (len(entries), crossings, -box_area, -balance)
+
+
+def _build_once(candidates: list[Candidate], requested_size: str, seed: int) -> dict:
     rng = random.Random(seed)
     unique: dict[str, Candidate] = {}
     for item in candidates:

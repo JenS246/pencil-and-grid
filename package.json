@@ -11,7 +11,7 @@
     "build:static": "next build",
     "start": "vinext start",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern out",
-    "test:backend": "cd backend && python3 -m unittest -v"
+    "test:backend": "python3 -m unittest discover backend -v"
   },
   "dependencies": {
     "next": "16.2.6",
