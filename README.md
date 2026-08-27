@@ -11,8 +11,8 @@ Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators 
 - The Gemini key is saved only in browser local storage and sent directly from the browser to Google; the backend never receives it.
 - `backend/crossword.py` performs 64 legal-layout search attempts and selects the most connected, compact grid. AI never controls placement or grid validity.
 - Public and unlisted collaborative puzzles can be solved by anyone with the link. Private puzzles and every create/edit endpoint require the owner’s account.
-- Each named live link has an independent grid state stored in SQLite and synchronized over WebSockets. Live-link names are editable and default to `Live link 1`, `Live link 2`, and so on.
-- Opening a live link connects immediately and anonymously. The player shows only the connected-user count—never names or cursor locations.
+- Each named live link has an independent grid state stored in SQLite and synchronized over WebSockets. Live-link names are editable and default to `Live link 1`, `Live link 2`, and so on. Players remain anonymous, but each connection gets a temporary random color: its active square is strongly tinted and the rest of its selected across/down answer is lightly tinted.
+- Opening a live link connects immediately and anonymously. The player shows the connected-user count and anonymous color indicators, never names. The share menu shows each link's filled-square progress and lets its owner rename, copy, open, or delete it.
 
 ## URLs and services
 

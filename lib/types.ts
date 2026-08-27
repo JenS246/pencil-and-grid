@@ -14,6 +14,8 @@ export interface LiveSession {
   label: string;
   createdAt: string;
   updatedAt: string;
+  filledSquares: number;
+  totalSquares: number;
 }
 
 export interface Cell {

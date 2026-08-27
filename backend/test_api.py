@@ -46,10 +46,13 @@ class ApiTests(unittest.TestCase):
         second = self.api.create_session(puzzle["id"], self.api.SessionRequest(), user)
         self.assertEqual(first["label"], "Live link 1")
         self.assertEqual(second["label"], "Live link 2")
+        self.assertEqual((first["filledSquares"], first["totalSquares"]), (0, sum(bool(cell) for row in puzzle["grid"] for cell in row)))
         renamed = self.api.rename_session(puzzle["id"], first["id"], self.api.SessionRequest(label="Family solve"), user)
         self.assertEqual(renamed["label"], "Family solve")
         shared = self.api.get_session(first["id"])
         self.assertEqual(shared["puzzle"]["id"], puzzle["id"])
+        self.api.revoke_session(puzzle["id"], second["id"], user)
+        self.assertEqual([session["id"] for session in self.api.list_sessions(puzzle["id"], user)], [first["id"]])
 
     def test_password_change_and_refresh_rotation(self):
         auth = self.register("passwordcheck")

@@ -268,13 +268,19 @@ def rebuild_puzzle(puzzle_id: str, payload: dict,user=Depends(current_user)):
     with db() as conn: conn.execute("UPDATE puzzles SET data=?,updated=? WHERE id=?",(json.dumps(puzzle),time.time(),puzzle_id))
     return puzzle
 
-def session_copy(row: sqlite3.Row) -> dict:
-    return {"id":row["id"],"puzzleId":row["puzzle_id"],"label":row["label"],"createdAt":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(row["created"])),"updatedAt":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(row["updated"]))}
+def session_copy(row: sqlite3.Row,puzzle_data: str | None = None) -> dict:
+    result={"id":row["id"],"puzzleId":row["puzzle_id"],"label":row["label"],"createdAt":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(row["created"])),"updatedAt":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(row["updated"]))}
+    source=puzzle_data or (row["data"] if "data" in row.keys() else None)
+    if source:
+        puzzle=json.loads(source);state=json.loads(row["state"] or "{}")
+        keys={f"{cell['row']},{cell['col']}" for grid_row in puzzle.get("grid",[]) for cell in grid_row if cell}
+        result.update({"filledSquares":sum(bool(state.get(key)) for key in keys),"totalSquares":len(keys)})
+    return result
 
 @app.post("/api/puzzles/{puzzle_id}/sessions")
 def create_session(puzzle_id: str,payload: SessionRequest,user=Depends(current_user)):
     with db() as conn:
-        puzzle=conn.execute("SELECT owner_id FROM puzzles WHERE id=?",(puzzle_id,)).fetchone()
+        puzzle=conn.execute("SELECT owner_id,data FROM puzzles WHERE id=?",(puzzle_id,)).fetchone()
         count=conn.execute("SELECT COUNT(*) FROM live_sessions WHERE puzzle_id=?",(puzzle_id,)).fetchone()[0]
     if not puzzle or puzzle["owner_id"]!=user["id"]: raise HTTPException(403,"This puzzle belongs to another account.")
     label=re.sub(r"\s+"," ",payload.label).strip()[:60] or f"Live link {count+1}"
@@ -282,14 +288,14 @@ def create_session(puzzle_id: str,payload: SessionRequest,user=Depends(current_u
     with db() as conn:
         conn.execute("INSERT INTO live_sessions(id,puzzle_id,owner_id,label,state,created,updated,active) VALUES(?,?,?,?,?,?,?,1)",(session_id,puzzle_id,user["id"],label,"{}",now,now))
         row=conn.execute("SELECT * FROM live_sessions WHERE id=?",(session_id,)).fetchone()
-    return session_copy(row)
+    return session_copy(row,puzzle["data"])
 
 @app.get("/api/puzzles/{puzzle_id}/sessions")
 def list_sessions(puzzle_id: str,user=Depends(current_user)):
     with db() as conn:
         puzzle=conn.execute("SELECT owner_id FROM puzzles WHERE id=?",(puzzle_id,)).fetchone()
         if not puzzle or puzzle["owner_id"]!=user["id"]: raise HTTPException(403,"This puzzle belongs to another account.")
-        rows=conn.execute("SELECT * FROM live_sessions WHERE puzzle_id=? AND active=1 ORDER BY created DESC",(puzzle_id,)).fetchall()
+        rows=conn.execute("SELECT s.*,p.data FROM live_sessions s JOIN puzzles p ON p.id=s.puzzle_id WHERE s.puzzle_id=? AND s.active=1 ORDER BY s.created DESC",(puzzle_id,)).fetchall()
     return [session_copy(row) for row in rows]
 
 @app.put("/api/puzzles/{puzzle_id}/sessions/{session_id}")
@@ -300,7 +306,7 @@ def rename_session(puzzle_id: str,session_id: str,payload: SessionRequest,user=D
         row=conn.execute("SELECT owner_id FROM live_sessions WHERE id=? AND puzzle_id=? AND active=1",(session_id,puzzle_id)).fetchone()
         if not row or row["owner_id"]!=user["id"]: raise HTTPException(403,"This live link belongs to another account.")
         conn.execute("UPDATE live_sessions SET label=?,updated=? WHERE id=?",(label,time.time(),session_id))
-        updated=conn.execute("SELECT * FROM live_sessions WHERE id=?",(session_id,)).fetchone()
+        updated=conn.execute("SELECT s.*,p.data FROM live_sessions s JOIN puzzles p ON p.id=s.puzzle_id WHERE s.id=?",(session_id,)).fetchone()
     return session_copy(updated)
 
 @app.delete("/api/puzzles/{puzzle_id}/sessions/{session_id}")
@@ -318,7 +324,16 @@ def get_session(session_id: str):
     if not row: raise HTTPException(404,"This live link is unavailable.")
     return {"session":session_copy(row),"puzzle":public_copy(json.loads(row["data"]))}
 
+PRESENCE_COLORS=("#d45555","#2f80c9","#8b5cc7","#dc7a22","#138f73","#c13b8a","#647b22","#187b9b")
 rooms=defaultdict(lambda:{"values":None,"clients":{}})
+
+def presence(room):
+    return {
+        "type":"presence",
+        "count":len(room["clients"]),
+        "participants":[{"id":client_id,"color":client["color"],"key":client["key"],"entryId":client["entryId"]} for client_id,client in room["clients"].items()]
+    }
+
 @app.websocket("/ws/sessions/{session_id}")
 async def collaborate(websocket: WebSocket,session_id: str):
     with db() as conn: row=conn.execute("SELECT state FROM live_sessions WHERE id=? AND active=1",(session_id,)).fetchone()
@@ -326,7 +341,10 @@ async def collaborate(websocket: WebSocket,session_id: str):
         await websocket.close(code=4404);return
     room=rooms[session_id]
     if room["values"] is None: room["values"]=json.loads(row["state"] or "{}")
-    await websocket.accept();client_id=secrets.token_hex(4);room["clients"][client_id]=websocket;await websocket.send_json({"type":"state","values":room["values"],"count":len(room["clients"])});await broadcast(room,{"type":"presence","count":len(room["clients"])})
+    await websocket.accept();client_id=secrets.token_hex(4)
+    used={client["color"] for client in room["clients"].values()};available=[color for color in PRESENCE_COLORS if color not in used]
+    room["clients"][client_id]={"socket":websocket,"color":secrets.choice(available or PRESENCE_COLORS),"key":None,"entryId":None}
+    await websocket.send_json({**presence(room),"type":"state","values":room["values"],"selfId":client_id});await broadcast(room,presence(room))
     try:
         while True:
             message=await websocket.receive_json()
@@ -334,14 +352,19 @@ async def collaborate(websocket: WebSocket,session_id: str):
                 value=str(message.get("value","")).upper()[:1];room["values"][message["key"]]=value
                 with db() as conn: conn.execute("UPDATE live_sessions SET state=?,updated=? WHERE id=?",(json.dumps(room["values"]),time.time(),session_id))
                 await broadcast(room,{"type":"cell","key":message["key"],"value":value},client_id)
+            elif message.get("type")=="focus" and re.fullmatch(r"\d+,\d+",str(message.get("key",""))):
+                entry_id=str(message.get("entryId","")).upper()
+                room["clients"][client_id]["key"]=message["key"]
+                room["clients"][client_id]["entryId"]=entry_id if re.fullmatch(r"\d+[AD]",entry_id) else None
+                await broadcast(room,presence(room),client_id)
     except WebSocketDisconnect:
         room["clients"].pop(client_id,None)
-        await broadcast(room,{"type":"presence","count":len(room["clients"])})
+        await broadcast(room,presence(room))
 
 async def broadcast(room,message,exclude=None):
     stale=[]
-    for cid,socket in room["clients"].items():
+    for cid,client in room["clients"].items():
         if cid==exclude: continue
-        try: await socket.send_json(message)
+        try: await client["socket"].send_json(message)
         except Exception: stale.append(cid)
     for cid in stale: room["clients"].pop(cid,None)
