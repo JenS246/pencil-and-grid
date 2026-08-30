@@ -100,7 +100,7 @@ function Grid({puzzle, values = {}, active, activeEntry, onCell, onKey, reveal =
     const remoteHere=remotePresence.filter(person=>person.key===key);
     const remoteWord=remotePresence.filter(person=>person.entryId&&cell.entryIds.includes(person.entryId));
     const presence=remoteHere.length?remoteHere:remoteWord;
-    const alpha=remoteHere.length?'70':'26';
+    const alpha=remoteHere.length?'A6':'48';
     const presenceStyle=presence.length===1?{backgroundColor:`${presence[0].color}${alpha}`} : presence.length>1?{backgroundImage:`linear-gradient(135deg,${presence.map((person,index)=>`${person.color}${alpha} ${index/presence.length*100}% ${(index+1)/presence.length*100}%`).join(',')})`}:undefined;
     return <button key={`${r}-${c}`} data-cell-key={key} className={`grid-cell ${active === key ? 'active' : ''} ${activeEntry && cell.entryIds.includes(activeEntry.id) ? 'in-word' : ''} ${remoteHere.length?'remote-active':remoteWord.length?'remote-word':''}`} style={presenceStyle} onClick={() => onCell?.(cell)} onKeyDown={e => onKey?.(e,cell)}><span className="cell-number">{cell.number || ''}</span><span className="cell-letter">{reveal ? cell.letter : values[key] || ''}</span>{remoteHere.length>0&&<span className="remote-presence-marks" aria-hidden="true">{remoteHere.map(person=><i key={person.id} style={{backgroundColor:person.color}}/>)}</span>}</button>;
   }))}</div>;

@@ -324,7 +324,7 @@ def get_session(session_id: str):
     if not row: raise HTTPException(404,"This live link is unavailable.")
     return {"session":session_copy(row),"puzzle":public_copy(json.loads(row["data"]))}
 
-PRESENCE_COLORS=("#d45555","#2f80c9","#8b5cc7","#dc7a22","#138f73","#c13b8a","#647b22","#187b9b")
+PRESENCE_COLORS=("#F1B8C5","#AEDCF3","#D6C1F0","#F3C79D","#AEE2D0","#EEC4DF","#D6E5A4","#B5DDE0")
 rooms=defaultdict(lambda:{"values":None,"clients":{}})
 
 def presence(room):
