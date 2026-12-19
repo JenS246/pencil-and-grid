@@ -3,8 +3,12 @@
   "description": "Turn any topic into a crossword, then solve it together.",
   "section": "make-your-own",
   "sectionTitle": "Make your own",
-  "tags": ["crossword", "collaborative", "ai"],
-  "build": "GITHUB_ACTIONS=true NEXT_PUBLIC_API_URL=https://jens.games/pencil-and-grid npx next build",
-  "public": "out",
+  "tags": [
+    "crossword",
+    "collaborative",
+    "ai"
+  ],
+  "build": "npm ci && npm run build",
+  "public": "dist",
   "legacyBackend": "pencil-grid-local (port 8791, also on crossword.150-136-117-187.sslip.io); routed at /pencil-and-grid/api and /ws. Not managed by jens publish yet."
 }

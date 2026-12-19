@@ -1,6 +1,7 @@
 import type { CreateSettings, LiveSession, Puzzle, User } from './types';
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://crossword.150-136-117-187.sslip.io').replace(/\/$/, '');
+// The backend lives under whatever address this page was opened at.
+const API_URL = new URL('.', document.baseURI).href.replace(/\/$/, '');
 const AUTH_KEY = 'pencil-grid-auth-v1';
 type Tokens = { access: string; refresh: string };
 

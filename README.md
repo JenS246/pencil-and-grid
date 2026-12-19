@@ -4,7 +4,7 @@ Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators 
 
 ## How it works
 
-- The Next/React frontend exports to static files and deploys to GitHub Pages.
+- The Vite/React frontend builds to static files in `dist/`, served by jens.games.
 - A local FastAPI service provides accounts, account-owned puzzles, SQLite storage, and WebSocket collaboration.
 - Passwords are Argon2-hashed. Short-lived access tokens and rotating refresh tokens follow the same client-side session approach as the Jeopardy project.
 - Every new puzzle is AI-generated: Gemini Flash creates the initial answer/clue pool and Gemini Flash-Lite powers the workshop chat editor. There are no built-in templates or fallback puzzles.
@@ -16,9 +16,9 @@ Pencil & Grid is a standalone collaborative crossword maker. Signed-in creators 
 
 ## URLs and services
 
-- Frontend: https://jens246.github.io/pencil-and-grid/
-- API: https://crossword.150-136-117-187.sslip.io
-- Health: https://crossword.150-136-117-187.sslip.io/api/health
+- Frontend: https://jens.games/pencil-and-grid/ (a frozen older copy stays at https://jens246.github.io/pencil-and-grid/)
+- API: https://jens.games/pencil-and-grid/api (the older copy uses https://crossword.150-136-117-187.sslip.io)
+- Health: https://jens.games/pencil-and-grid/api/health
 - Repository: https://github.com/JenS246/pencil-and-grid
 - PM2 process: `pencil-grid-local`
 - Backend port: `8791`
@@ -41,17 +41,16 @@ In a second terminal:
 .venv/bin/uvicorn backend.app:app --host 0.0.0.0 --port 8791
 ```
 
-The browser app defaults to the public HTTPS API. Set `NEXT_PUBLIC_API_URL` at build time to use a different backend.
+The browser app calls the API at its own address (`api/...` and `ws/...`).
 
 ## Build and test
 
 ```bash
-npm run lint
-npm run build:static
+npm run build
 npm run test:backend
 ```
 
-The static export is written to `out/`. A GitHub Pages workflow publishes it on every push to `main`.
+`jens publish pencil-and-grid` builds the site and puts it live. All links inside are relative, so it works at whatever address it is given (`jens address pencil-and-grid`). The older copy at GitHub Pages is frozen: it stays online for links shared before the move, and its workflow is switched off on purpose.
 
 ## Production backend
 
